@@ -15,7 +15,7 @@ import { durationName } from '@/lib/content/admin'
 import { type Ent, isTaxonomy } from '@/lib/content/tables'
 import { loadEditable } from '@/lib/content/write'
 
-type Props = { params: Promise<{ entity: string; id: string }>; searchParams: Promise<{ saved?: string; tab?: string }> }
+type Props = { params: Promise<{ entity: string; id: string }>; searchParams: Promise<{ saved?: string; tab?: string; moved?: string }> }
 
 /** Edit form (`/admin/<entity>/<id>`) or create form (`/admin/<entity>/new`). */
 export default async function EntityEdit({ params, searchParams }: Props) {
@@ -60,6 +60,12 @@ export default async function EntityEdit({ params, searchParams }: Props) {
       {saved ? (
         <p className="adm-flash" role="status">
           {t.saved}
+          {sp.moved ? (
+            <>
+              {' '}
+              {t.movedNote} <Link href="/admin/redirects">{t.redirects}</Link>
+            </>
+          ) : null}
         </p>
       ) : null}
       {id ? (

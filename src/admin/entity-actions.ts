@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 
 import { requireUser } from '@/lib/auth'
 import type { Ent } from '@/lib/content/tables'
+import { liveUrls, recordMoves } from '@/lib/content/redirects'
 import { deleteDoc, duplicateDoc, saveDoc } from '@/lib/content/write'
 import { revalidateSite } from '@/lib/revalidate'
 
@@ -33,6 +34,8 @@ export async function saveEntityAction(ent: string, id: number | null, _prev: Fo
   const errors = { ...issues, ...more }
   if (!doc || Object.keys(errors).length) return { message: t.errors, errors }
   let newId: number
+  // Public addresses before the save, so a changed slug can send its old address to the new one.
+  const before = id ? await liveUrls(ent, id).catch(() => ({})) : {}
   try {
     newId = await saveDoc(ent, toEditable(doc, spec, id ?? undefined))
   } catch (e) {
@@ -40,10 +43,16 @@ export async function saveEntityAction(ent: string, id: number | null, _prev: Fo
     console.warn(`[admin] save ${ent} failed: ${code}`)
     return { message: `${t.errors} (${code})` }
   }
+  let moved = 0
+  try {
+    moved = (await recordMoves(before, await liveUrls(ent, newId))).length
+  } catch (e) {
+    console.warn(`[admin] redirects for ${ent} #${newId} not written: ${(e as { code?: string }).code || (e as Error).message}`)
+  }
   revalidateSite()
   // Reopen the editor on the section that was being edited.
   const tab = String(data.get('tab') || '')
-  redirect(`/admin/${ent}/${newId}?saved=1${/^[a-z]{2,12}$/.test(tab) ? `&tab=${tab}` : ''}`)
+  redirect(`/admin/${ent}/${newId}?saved=1${moved ? `&moved=${moved}` : ''}${/^[a-z]{2,12}$/.test(tab) ? `&tab=${tab}` : ''}`)
 }
 
 export async function deleteEntityAction(ent: string, id: number): Promise<void> {

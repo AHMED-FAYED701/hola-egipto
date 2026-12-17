@@ -29,8 +29,10 @@ export function AdminNav({ t, isAdmin }: { t: Dict; isAdmin: boolean }) {
       <ul>{TAX.map((c) => link(`/admin/${c}`, t[c]))}</ul>
       <h2>{t.admin}</h2>
       <ul>
+        {link('/admin/todo', t.todo)}
         {link('/admin/inquiries', t.inquiries)}
         {link('/admin/images', t.images)}
+        {link('/admin/redirects', t.redirects)}
         {isAdmin ? link('/admin/settings', t.settings) : null}
         {isAdmin ? link('/admin/navigation', t.navigation) : null}
         {isAdmin ? link('/admin/users', t.users) : null}

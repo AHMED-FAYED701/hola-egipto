@@ -590,3 +590,16 @@ export const login_attempts = mysqlTable(
   },
   (t) => [index('login_attempts_ip').on(t.ip_hash, t.created_at), index('login_attempts_email').on(t.email, t.created_at)],
 )
+
+// ------------------------------------------------------------- redirects
+/**
+ * Old public paths that now live elsewhere (301). Rows with `auto` are written when a slug changes;
+ * the others are added by hand in the admin. Matched only when no page exists at `from_path`.
+ */
+export const redirects = mysqlTable('redirects', {
+  id: id(),
+  from_path: varchar('from_path', { length: 191 }).notNull().unique(),
+  to_path: varchar('to_path', { length: 500 }).notNull(),
+  auto: boolean('auto').notNull().default(false),
+  created_at: createdAt(),
+})

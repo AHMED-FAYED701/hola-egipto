@@ -256,9 +256,10 @@ export const MODEL: { collections: Record<string, EntityMap>; globals: Record<st
   },
 }
 
-/** Extra tables that are not entities but must exist (login rate limit, §18). */
+/** Extra tables that are not entities but must exist (login rate limit §18, redirects). */
 export const SUPPORT_TABLES: Record<string, string[]> = {
   login_attempts: ['ip_hash', 'email', 'created_at'],
+  redirects: ['from_path', 'to_path', 'auto', 'created_at'],
 }
 
 /** Every (table, column) pair the model needs. */

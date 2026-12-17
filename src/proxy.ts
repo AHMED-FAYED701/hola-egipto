@@ -66,19 +66,29 @@ async function routeIndex(req: NextRequest): Promise<RouteIndex | null> {
   return indexCache.index
 }
 
+/** Where a moved page lives now (redirects table), as an absolute URL with the query kept. */
+function movedTo(req: NextRequest, index: RouteIndex | null): string | null {
+  const to = index?.redirects?.[req.nextUrl.pathname.toLowerCase()]
+  if (!to) return null
+  const url = to.startsWith('/') ? siteUrl() + to : to
+  const q = req.nextUrl.search
+  return q && !url.includes('?') ? url + q : url
+}
+
 /**
  * Next.js 16 renders a page-level notFound() as an empty error shell, so unknown front-end URLs are
- * answered here instead: a rewrite to the localized 404 page with status 404 (full layout, lang, noindex).
+ * answered here instead: a 301 when the page moved (redirects table), otherwise a rewrite to the
+ * localized 404 page with status 404 (full layout, lang, noindex).
  */
 async function notFoundResponse(req: NextRequest): Promise<NextResponse | null> {
   const { pathname } = req.nextUrl
   const m = matchPath(pathname)
   const locale = m?.locale ?? (pathname.startsWith('/en/') ? 'en' : 'es')
-  if (m) {
-    if (m.kind === 'home' || m.kind === 'archive' || m.kind === 'search') return null
-    const index = await routeIndex(req)
-    if (!index || existsIn(index, m)) return null
-  }
+  if (m && (m.kind === 'home' || m.kind === 'archive' || m.kind === 'search')) return null
+  const index = await routeIndex(req)
+  if (m && (!index || existsIn(index, m))) return null
+  const moved = movedTo(req, index)
+  if (moved) return NextResponse.redirect(moved, 301)
   const url = req.nextUrl.clone()
   url.pathname = `/${locale}/hola-404/`
   url.search = ''

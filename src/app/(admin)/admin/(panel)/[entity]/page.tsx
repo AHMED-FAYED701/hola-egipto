@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { seoItems, seoText } from '@/admin/seo-score'
 import { adminDict } from '@/admin/server'
 import { publicUrl } from '@/admin/site-url'
 import { ENTITY_SPECS } from '@/admin/spec'
 import { requireUser } from '@/lib/auth'
-import { adminList } from '@/lib/content/admin'
+import { adminFullRows, adminList } from '@/lib/content/admin'
 import { type Ent, isTaxonomy } from '@/lib/content/tables'
 
 type Props = { params: Promise<{ entity: string }>; searchParams: Promise<{ q?: string; deleted?: string }> }
@@ -16,9 +17,28 @@ export default async function EntityList({ params, searchParams }: Props) {
   if (!(entity in ENTITY_SPECS)) notFound()
   const ent = entity as Ent
   await requireUser(`/admin/${ent}`)
-  const { t } = await adminDict()
+  const { lang, t } = await adminDict()
   const { q = '', deleted } = await searchParams
-  const rows = await adminList(ent, q.trim().slice(0, 80))
+  const [rows, full] = await Promise.all([adminList(ent, q.trim().slice(0, 80)), adminFullRows(ent)])
+  // SEO checks per item and language (the same ones as the editor's SEO tab).
+  const spec = ENTITY_SPECS[ent]
+  const names = new Set([...spec.shared, ...spec.localized].map((f) => f.name))
+  const has = (n: string) => names.has(n)
+  const fullBy = new Map(full.map((r) => [r.id, r]))
+  const seoBadge = (id: number, l: 'es' | 'en') => {
+    const r = fullBy.get(id)
+    const rec = r?.i18n[l]
+    if (!r || !rec) return null
+    const items = seoItems(rec, r.main, has)
+    const done = items.filter((x) => x.ok).length
+    const missing = items.filter((x) => !x.ok).map((x) => seoText(x, lang))
+    const tone = done === items.length ? 'adm-badge adm-badge--ok' : done >= items.length - 1 ? 'adm-badge adm-badge--mid' : 'adm-badge adm-badge--low'
+    return (
+      <Link className={tone} href={`/admin/${ent}/${id}?tab=seo`} title={missing.length ? missing.join('\n') : undefined}>
+        {`${l.toUpperCase()} ${done}/${items.length}`}
+      </Link>
+    )
+  }
   const badge = (on: boolean | undefined, l: string) => <span className={on ? 'adm-badge' : 'adm-badge adm-badge--off'}>{`${l} ${on ? '✓' : '–'}`}</span>
   return (
     <>
@@ -45,6 +65,7 @@ export default async function EntityList({ params, searchParams }: Props) {
             <tr>
               <th>{isTaxonomy(ent) ? 'Nombre / Name' : 'Título / Title'}</th>
               <th>{t.available}</th>
+              <th>{t.seoScore}</th>
               {ent === 'pages' ? <th>Template</th> : null}
               <th>{t.viewOnSite}</th>
             </tr>
@@ -62,6 +83,9 @@ export default async function EntityList({ params, searchParams }: Props) {
                   </td>
                   <td>
                     {badge(isTaxonomy(ent) ? Boolean(r.es) : r.es?.available, 'ES')} {badge(isTaxonomy(ent) ? Boolean(r.en) : r.en?.available, 'EN')}
+                  </td>
+                  <td className="adm-nowrap">
+                    {seoBadge(r.id, 'es')} {seoBadge(r.id, 'en')}
                   </td>
                   {ent === 'pages' ? <td>{r.extra}</td> : null}
                   <td>

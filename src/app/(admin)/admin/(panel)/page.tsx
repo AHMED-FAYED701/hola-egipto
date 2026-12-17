@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { adminDict } from '@/admin/server'
+import { todoCount } from '@/admin/todo'
 import { requireUser } from '@/lib/auth'
 import { adminCounts } from '@/lib/content/admin'
 import { countImages } from '@/lib/content/images'
@@ -15,11 +16,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   await requireUser('/admin')
   const { lang, t } = await adminDict()
   const denied = (await searchParams).denied === '1'
-  const [counts, inq, images, newest] = await Promise.all([
+  const [counts, inq, images, newest, todo] = await Promise.all([
     Promise.all(ENTS.map(async (e) => [e, await adminCounts(e)] as const)),
     countInquiries(),
     countImages(),
     listInquiries({ limit: 5 }),
+    todoCount(lang),
   ])
   const dt = new Intl.DateTimeFormat(lang === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })
   return (
@@ -46,6 +48,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Link className="adm-card" href="/admin/inquiries">
           <strong>{inq.new}</strong>
           {t.inquiries} ({t.status_new.toLowerCase()})<span className="adm-muted"> · {t.total} {inq.total}</span>
+        </Link>
+        <Link className="adm-card" href="/admin/todo">
+          <strong>{todo}</strong>
+          {t.todo}
         </Link>
         <Link className="adm-card" href="/admin/images">
           <strong>{images.total}</strong>

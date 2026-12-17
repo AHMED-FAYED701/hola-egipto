@@ -15,6 +15,13 @@
       "when": 1797506951965,
       "tag": "0001_admin_schema_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797516222745,
+      "tag": "0002_redirects",
+      "breakpoints": true
     }
   ]
 }

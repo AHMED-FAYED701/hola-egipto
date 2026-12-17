@@ -51,6 +51,8 @@ export interface RouteIndex {
   single: Record<string, Record<Locale, string[]>>
   term: Record<string, Record<Locale, string[]>>
   page: Record<Locale, string[]>
+  /** Old path → new address (301), used only where nothing exists. */
+  redirects?: Record<string, string>
 }
 
 export function existsIn(index: RouteIndex, m: RouteMatch): boolean {

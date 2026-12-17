@@ -6,6 +6,7 @@ import { parseJsonLd } from '@/lib/jsonld'
 import { slugify } from '@/lib/slug'
 
 import type { Dict } from '../i18n'
+import { draftMeta, seoItems, seoText } from '../seo-score'
 import type { Field, FormSpec, L } from '../spec'
 import { SECTIONS, type Sec, SEO_RANGES, secOf, secOfError, sectionMap } from './sections'
 import type { FormDoc, FormOptions, FormState, ImageOpt, Rec, RefOpt, TripOpt } from './types'
@@ -655,39 +656,44 @@ function SerpPreview({ rec, url, host, ui }: { rec: Rec; url: string | null; hos
 
 /** Quick SEO checks for one language. */
 function SeoChecks({ rec, main, has, ui }: { rec: Rec; main: Rec; has: (name: string) => boolean; ui: Lang }) {
-  const es = ui === 'es'
-  const len = (v: unknown) => Array.from(String(v ?? '').trim()).length
-  const items: { ok: boolean; text: string }[] = []
-  if ('available' in rec) items.push({ ok: Boolean(rec.available), text: rec.available ? (es ? 'Publicado en este idioma' : 'Published in this language') : es ? 'No publicado en este idioma: Google no lo verá' : 'Not published in this language: Google won’t see it' })
-  items.push({ ok: Boolean(String(rec.slug || '').trim()), text: es ? 'Slug (dirección de la página)' : 'Slug (page address)' })
-  if (has('seo_meta_title')) {
-    const n = len(rec.seo_meta_title)
-    items.push({ ok: n >= 30 && n <= 60, text: n ? (es ? `Meta título: ${n} caracteres (ideal 30–60)` : `Meta title: ${n} characters (ideal 30–60)`) : es ? 'Meta título vacío (se usa el automático)' : 'Meta title empty (the automatic one is used)' })
-  }
-  if (has('seo_meta_description')) {
-    const n = len(rec.seo_meta_description)
-    items.push({ ok: n >= 70 && n <= 160, text: n ? (es ? `Meta descripción: ${n} caracteres (ideal 70–160)` : `Meta description: ${n} characters (ideal 70–160)`) : es ? 'Meta descripción vacía (se usa el extracto)' : 'Meta description empty (the excerpt is used)' })
-  }
-  if (has('seo_og_image_id') || has('featured_image_id') || has('hero_id')) {
-    const img = main.seo_og_image_id || main.featured_image_id || main.hero_id
-    items.push({ ok: Boolean(img), text: es ? 'Imagen para compartir (OG o destacada)' : 'Share image (OG or featured)' })
-  }
-  const schema = String(rec.seo_schema ?? '').trim()
-  if (schema) {
-    const bad = parseJsonLd(schema).error
-    items.push({ ok: !bad, text: bad ? (es ? 'Schema propio con errores' : 'Own schema has errors') : es ? 'Schema propio válido' : 'Own schema is valid' })
-  }
+  const items = seoItems(rec, main, has)
   const done = items.filter((x) => x.ok).length
   return (
     <div className="adm-checklist">
-      <p className="adm-checklist__head">{es ? `${done} de ${items.length} listos` : `${done} of ${items.length} done`}</p>
+      <p className="adm-checklist__head">{ui === 'es' ? `${done} de ${items.length} listos` : `${done} of ${items.length} done`}</p>
       <ul>
         {items.map((x) => (
-          <li key={x.text} className={x.ok ? 'is-ok' : 'is-warn'}>
-            <span aria-hidden="true">{x.ok ? '✓' : '!'}</span> {x.text}
+          <li key={x.key} className={x.ok ? 'is-ok' : 'is-warn'}>
+            <span aria-hidden="true">{x.ok ? '✓' : '!'}</span> {seoText(x, ui)}
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** Fills the empty meta title / description of one language from its own title and excerpt. */
+function DraftMetaButton({ rec, has, ui, t, onApply }: { rec: Rec; has: (name: string) => boolean; ui: Lang; t: Dict; onApply: (patch: Rec) => void }) {
+  const draft = draftMeta(rec)
+  const fields = (['seo_meta_title', 'seo_meta_description'] as const).filter((k) => has(k))
+  const value = (k: (typeof fields)[number]) => (k === 'seo_meta_title' ? draft.title : draft.description)
+  const usable = fields.filter((k) => value(k))
+  if (!usable.length) return null
+  const apply = () => {
+    const empty = usable.filter((k) => !String(rec[k] ?? '').trim())
+    let keys = empty
+    if (!keys.length) {
+      if (!window.confirm(ui === 'es' ? '¿Sustituir el meta título y la descripción actuales por la sugerencia?' : 'Replace the current meta title and description with the suggestion?')) return
+      keys = usable
+    }
+    onApply(Object.fromEntries(keys.map((k) => [k, value(k)])))
+  }
+  return (
+    <div className="adm-draft-meta">
+      <button type="button" className="adm-btn adm-btn--small" onClick={apply}>
+        {t.draftMeta}
+      </button>
+      <p className="adm-help">{t.draftMetaHelp}</p>
     </div>
   )
 }
@@ -877,6 +883,7 @@ export function DocForm({
                   </h2>
                   <SerpPreview rec={doc.i18n[l]} url={urls?.[l] ?? null} host={host || 'hola-egipto.com'} ui={ui} />
                   <SeoChecks rec={doc.i18n[l]} main={doc.main as Rec} has={has} ui={ui} />
+                  <DraftMetaButton rec={doc.i18n[l]} has={has} ui={ui} t={t} onApply={(patch) => setDoc((d) => ({ ...d, i18n: { ...d.i18n, [l]: { ...d.i18n[l], ...patch } } }))} />
                   <div className="adm-fields adm-fields--stack">{local.map((f) => localField(f, l))}</div>
                 </section>
               ))}

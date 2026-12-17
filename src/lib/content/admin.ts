@@ -102,3 +102,20 @@ export async function durationName(id: number | null): Promise<string> {
     .limit(1)
   return r?.name ?? ''
 }
+
+/** Full rows of an entity (main + each language), for the SEO column and the "to finish" list. */
+export async function adminFullRows(ent: Ent): Promise<{ id: number; main: Record<string, unknown>; i18n: Partial<Record<'es' | 'en', Record<string, unknown>>> }[]> {
+  const { main, i18n } = TABLES[ent]
+  const db = getDb()
+  const mains = (await db.select().from(main)) as Record<string, unknown>[]
+  const locs = (await db.select().from(i18n)) as Record<string, unknown>[]
+  const by = new Map<number, Partial<Record<'es' | 'en', Record<string, unknown>>>>()
+  for (const r of locs) {
+    const l = r.locale as 'es' | 'en'
+    if (l !== 'es' && l !== 'en') continue
+    const cur = by.get(r.entity_id as number) ?? {}
+    cur[l] = r
+    by.set(r.entity_id as number, cur)
+  }
+  return mains.map((m) => ({ id: m.id as number, main: m, i18n: by.get(m.id as number) ?? {} }))
+}
