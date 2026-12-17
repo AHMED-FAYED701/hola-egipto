@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
+import { CONSENT_EVENT } from '@/lib/tracking'
+
 import s from './consent.module.css'
 
 const COOKIE = 'hola_consent'
@@ -28,6 +30,7 @@ function save(choice: Choice) {
   const v = choice === 'granted' ? 'granted' : 'denied'
   gtag('consent', 'update', { analytics_storage: v, ad_storage: v, ad_user_data: v, ad_personalization: v })
   ;(window as unknown as { dataLayer: unknown[] }).dataLayer.push({ event: 'consent_update', consent: choice })
+  document.dispatchEvent(new CustomEvent(CONSENT_EVENT, { detail: choice }))
 }
 
 /** Own consent banner with Consent Mode v2 (contracts §15). Rendered after <main>. */

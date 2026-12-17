@@ -28,6 +28,7 @@ export type Field =
   | { kind: 'group'; name: string; label: L; fields: Field[] }
   | { kind: 'blocks'; name: string; label: L; blocks: Record<string, { label: L; fields: Field[] }> }
   | { kind: 'readonly'; name: string; label: L; help?: L }
+  | { kind: 'jsonld'; name: string; label: L; help?: L }
 
 /** A form: fields stored on the main row (or joins), and fields per language. */
 export interface FormSpec {
@@ -54,9 +55,12 @@ const commonLocalized = (titleLabel = l('Título', 'Title')): Field[] => [
   { kind: 'textarea', name: 'excerpt', label: l('Extracto (máx. 155)', 'Excerpt (max 155)'), max: 155 },
 ]
 
+export const SCHEMA_FIELD: Field = { kind: 'jsonld', name: 'seo_schema', label: l('SEO: schema (JSON-LD) de esta página', 'SEO: schema (JSON-LD) for this page') }
+
 const seoLocalized: Field[] = [
   { kind: 'text', name: 'seo_meta_title', label: l('SEO: meta título', 'SEO: meta title'), max: 255 },
   { kind: 'textarea', name: 'seo_meta_description', label: l('SEO: meta descripción (máx. 160)', 'SEO: meta description (max 160)'), max: 160 },
+  SCHEMA_FIELD,
 ]
 
 const commonShared: Field[] = [
@@ -157,6 +161,7 @@ const taxonomy = (extra: (Field & { join?: boolean })[] = []): FormSpec => ({
     { kind: 'textarea', name: 'intro', label: l('Introducción', 'Intro') },
     { kind: 'textarea', name: 'seo_text', label: l('Texto SEO inferior', 'Bottom SEO text') },
     FAQ,
+    SCHEMA_FIELD,
   ],
 })
 
@@ -361,6 +366,7 @@ const archiveIntro = (name: string, label: L): Field => ({
     { kind: 'image', name: 'hero', label: l('Imagen', 'Hero image') },
     { kind: 'textarea', name: 'seo_text', label: l('Texto SEO inferior', 'Bottom SEO text') },
     FAQ,
+    { ...SCHEMA_FIELD, name: 'schema' } as Field,
   ],
 })
 
@@ -384,7 +390,30 @@ export const SETTINGS_SPEC: FormSpec = {
     { kind: 'textarea', name: 'address', label: l('Dirección', 'Address') },
     { kind: 'text', name: 'legal_name', label: l('Razón social', 'Legal name') },
     { kind: 'text', name: 'licence_number', label: l('Licencia del Ministerio de Turismo', 'Tourism licence number') },
-    { kind: 'text', name: 'gtm_id', label: l('ID de contenedor de GTM (GTM-XXXXXXX)', 'GTM container ID (GTM-XXXXXXX)') },
+    { kind: 'text', name: 'gtm_id', label: l('Google Tag Manager: ID del contenedor (GTM-XXXXXXX)', 'Google Tag Manager: container ID (GTM-XXXXXXX)') },
+    {
+      kind: 'text',
+      name: 'clarity_id',
+      label: l('Microsoft Clarity: ID del proyecto', 'Microsoft Clarity: project ID'),
+      max: 32,
+      help: l('Solo el ID (p. ej. abc123xyz), no el código completo. Clarity carga solo si el visitante acepta las cookies.', 'Only the ID (e.g. abc123xyz), not the whole snippet. Clarity loads only after the visitor accepts cookies.'),
+    },
+    {
+      kind: 'list',
+      name: 'head_meta',
+      label: l('Etiquetas de verificación (<meta> en <head>)', 'Verification tags (<meta> in <head>)'),
+      max: 20,
+      fields: [
+        { kind: 'text', name: 'name', label: l('name (p. ej. google-site-verification)', 'name (e.g. google-site-verification)'), required: true, max: 100 },
+        { kind: 'text', name: 'content', label: l('content', 'content'), required: true, max: 500 },
+      ],
+    },
+    {
+      kind: 'jsonld',
+      name: 'schema_global',
+      label: l('Schema (JSON-LD) en todas las páginas', 'Schema (JSON-LD) on every page'),
+      help: l('Se añade a todas las páginas, junto al nodo TravelAgency automático.', 'Added to every page, next to the automatic TravelAgency node.'),
+    },
     {
       kind: 'list',
       name: 'social',

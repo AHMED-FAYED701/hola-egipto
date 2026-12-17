@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { Locale } from '@/i18n/routing'
 import { getShell } from '@/lib/shell'
+import { jsonLdNodes } from '@/lib/jsonld'
 import { siteUrl } from '@/lib/site'
 import { homeUrl } from '@/lib/urls'
 
@@ -53,13 +54,18 @@ export async function PageShell({
   locale,
   alternates,
   stickyTrip,
+  schema,
   children,
 }: {
   locale: Locale
   alternates: Alternates
   stickyTrip?: StickyTrip | null
+  /** Extra JSON-LD written in the admin for this page (raw text; invalid values render nothing). */
+  schema?: string | null
   children: ReactNode
 }) {
+  const { settings } = await getShell(locale)
+  const custom = [...jsonLdNodes(settings.schema_global), ...jsonLdNodes(schema)]
   return (
     <>
       <Header locale={locale} alternates={alternates} />
@@ -70,6 +76,9 @@ export async function PageShell({
       <MobileBar locale={locale} trip={stickyTrip} />
       <SiteDrawer locale={locale} alternates={alternates} />
       <JsonLd data={await travelAgency(locale)} />
+      {custom.map((node, i) => (
+        <JsonLd key={i} data={node} />
+      ))}
     </>
   )
 }

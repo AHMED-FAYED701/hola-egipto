@@ -10,3 +10,15 @@ export function gtmSnippet(id: string): string {
 export function pushScript(payload: Record<string, unknown>): string {
   return `window.dataLayer=window.dataLayer||[];window.dataLayer.push(${JSON.stringify(payload).replace(/</g, '\\u003c')});`
 }
+
+/** Event the consent banner fires on the document after a choice (detail: 'granted' | 'denied'). */
+export const CONSENT_EVENT = 'he:consent'
+
+/**
+ * Microsoft Clarity, loaded only once the visitor has accepted cookies (now or on a later page):
+ * the same rule as the analytics consent of Consent Mode (contracts §15).
+ */
+export function claritySnippet(id: string): string {
+  const safe = id.replace(/[^a-z0-9]/gi, '')
+  return `(function(){var done=false;function load(){if(done)return;done=true;(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${safe}");}if(/(?:^|; )hola_consent=granted/.test(document.cookie))load();document.addEventListener('${CONSENT_EVENT}',function(e){if(e.detail==='granted')load();});})();`
+}

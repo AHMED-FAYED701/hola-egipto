@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useMemo, useRef, useState } from 'react'
 
+import { parseJsonLd } from '@/lib/jsonld'
 import { slugify } from '@/lib/slug'
 
 import type { Dict } from '../i18n'
@@ -491,14 +492,63 @@ function FieldView({ f, value, onChange, path, ctx, sibling }: { f: Field; value
     case 'readonly':
       control = <output id={id}>{ctx.options.readonly?.[f.name] || '—'}</output>
       break
+    case 'jsonld':
+      control = <JsonLdInput id={id} value={str} onChange={onChange} ctx={ctx} invalid={invalid} />
+      break
   }
   return (
-    <div className={`adm-field${f.kind === 'markdown' || f.kind === 'strings' || f.kind === 'images' ? ' adm-field--wide' : ''}`}>
+    <div className={`adm-field${f.kind === 'markdown' || f.kind === 'strings' || f.kind === 'images' || f.kind === 'jsonld' ? ' adm-field--wide' : ''}`}>
       <label htmlFor={id}>{label}</label>
       {control}
       {'help' in f && f.help ? <p className="adm-help">{lab(f.help, ctx.ui)}</p> : null}
       <Err path={path} ctx={ctx} />
     </div>
+  )
+}
+
+/** JSON-LD box: monospace, checked as you type, with a button that tidies the JSON. */
+function JsonLdInput({ id, value, onChange, ctx, invalid }: { id: string; value: string; onChange: (v: unknown) => void; ctx: Ctx; invalid: boolean }) {
+  const parsed = parseJsonLd(value)
+  const nodes = parsed.nodes ?? []
+  const es = ctx.ui === 'es'
+  const types = nodes.map((n) => String(n['@type'] ?? '?')).join(', ')
+  const tidy = () => {
+    if (!nodes.length) return
+    onChange(JSON.stringify(nodes.length === 1 ? nodes[0] : nodes, null, 2))
+  }
+  return (
+    <>
+      <textarea
+        id={id}
+        className="adm-code"
+        aria-invalid={invalid || Boolean(parsed.error) || undefined}
+        value={value}
+        rows={value ? Math.min(24, Math.max(6, value.split('\n').length + 1)) : 4}
+        spellCheck={false}
+        placeholder={'{\n  "@context": "https://schema.org",\n  "@type": "…"\n}'}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <div className="adm-row adm-jsonld-bar">
+        <span className={parsed.error ? 'adm-jsonld-bad' : 'adm-jsonld-ok'} role="status">
+          {parsed.error
+            ? `${ctx.t.invalidJson} ${parsed.error}`
+            : nodes.length
+              ? es
+                ? `✓ JSON-LD válido · ${nodes.length} ${nodes.length === 1 ? 'elemento' : 'elementos'} (${types})`
+                : `✓ Valid JSON-LD · ${nodes.length} item${nodes.length === 1 ? '' : 's'} (${types})`
+              : es
+                ? 'Vacío: no se añade nada.'
+                : 'Empty: nothing is added.'}
+        </span>
+        <button type="button" className="adm-btn adm-btn--small" onClick={tidy} disabled={!nodes.length}>
+          {es ? 'Ordenar JSON' : 'Tidy JSON'}
+        </button>
+        <a className="adm-btn adm-btn--small" href="https://validator.schema.org/" target="_blank" rel="noopener">
+          {es ? 'Validador ↗' : 'Validator ↗'}
+        </a>
+      </div>
+      <p className="adm-help">{ctx.t.jsonldHelp}</p>
+    </>
   )
 }
 

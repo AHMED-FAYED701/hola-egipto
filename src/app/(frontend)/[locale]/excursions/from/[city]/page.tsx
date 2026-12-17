@@ -17,7 +17,7 @@ export function generateMetadata({ params, searchParams }: Props): Promise<Metad
 export default async function TermLanding({ params, searchParams }: Props) {
   const { locale, term, alternates, heading, path, crumbs } = await loadTerm('departures', params, 'city')
   return (
-    <PageShell locale={locale} alternates={alternates}>
+    <PageShell locale={locale} alternates={alternates} schema={term.schema}>
       <TripArchive locale={locale} collection="excursions" searchParams={await searchParams} basePath={path} heading={heading} crumbs={crumbs} preset={{ city: term.id }} hide={['none']} />
     </PageShell>
   )

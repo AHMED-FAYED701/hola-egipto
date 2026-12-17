@@ -30,7 +30,7 @@ export default async function Home({ params }: Props) {
   const [page, settings] = await Promise.all([findPageByTemplate('home', locale, 1), getSettings(locale)])
   if (!page) notFound()
   return (
-    <PageShell locale={locale} alternates={{ es: '/', en: '/en/' }}>
+    <PageShell locale={locale} alternates={{ es: '/', en: '/en/' }} schema={page.seo?.schema}>
       <Blocks blocks={homeBlocks(settings.home)} locale={locale} />
     </PageShell>
   )

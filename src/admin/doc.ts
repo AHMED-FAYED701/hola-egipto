@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { refOptions, slugTaken, tripOptions } from '@/lib/content/admin'
 import { listImages } from '@/lib/content/images'
+import { parseJsonLd } from '@/lib/jsonld'
 import { type Ent, isTaxonomy, isTrip } from '@/lib/content/tables'
 import type { Editable } from '@/lib/content/write'
 import { SLUG_RE } from '@/lib/slug'
@@ -72,6 +73,15 @@ function zodFor(f: Field, t: Dict): z.ZodType {
       if ('required' in f && f.required) s = s.min(1, t.required)
       return opt(f.kind === 'readonly' ? z.any() : s)
     }
+    case 'jsonld':
+      return z
+        .string()
+        .trim()
+        .max(200000)
+        .superRefine((v, ctx) => {
+          const r = parseJsonLd(v)
+          if (r.error) ctx.addIssue({ code: 'custom', message: `${t.invalidJson} ${r.error}` })
+        })
     case 'url':
       return z
         .string()

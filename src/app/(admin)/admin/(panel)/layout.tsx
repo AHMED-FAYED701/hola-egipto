@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { logoutAction, setAdminLangAction } from '@/admin/actions'
 import { AdminNav } from '@/admin/AdminNav'
+import { ClearCacheButton } from '@/admin/ClearCacheButton'
 import { LangToggle } from '@/admin/LangToggle'
 import { adminDict } from '@/admin/server'
 import { requireUser } from '@/lib/auth'
@@ -33,6 +34,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             <a href="/" target="_blank" rel="noopener">
               hola-egipto ↗
             </a>
+            <ClearCacheButton t={t} />
             <LangToggle action={setAdminLangAction} other={other} />
             <form action={logoutAction}>
               <button type="submit" className="adm-btn adm-btn--small">

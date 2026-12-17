@@ -50,6 +50,7 @@ export async function archiveIntro(collection: ContentCollection, locale: Locale
     hero: img(intro?.hero, 'hero'),
     seo_text: intro?.seo_text,
     faq: (intro?.faq || []).map((f) => ({ q: f.q, a: f.a })),
+    schema: intro?.schema ?? null,
   }
 }
 

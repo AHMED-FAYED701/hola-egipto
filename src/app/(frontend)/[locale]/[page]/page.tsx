@@ -44,7 +44,7 @@ export default async function FixedPageRoute({ params, searchParams }: Props) {
   const { locale, page, alternates } = await load(params)
   const extras = await renderTemplateExtras(page, locale, await searchParams)
   return (
-    <PageShell locale={locale} alternates={alternates}>
+    <PageShell locale={locale} alternates={alternates} schema={page.seo?.schema}>
       <FixedPage page={page} locale={locale} extras={extras} />
     </PageShell>
   )

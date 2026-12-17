@@ -33,7 +33,7 @@ export default async function Archive({ params, searchParams }: Props) {
   const tc = await getTranslations({ locale, namespace: 'common' })
   const path = archiveUrl('tours', locale)
   return (
-    <PageShell locale={locale} alternates={archiveAlternates('tours')}>
+    <PageShell locale={locale} alternates={archiveAlternates('tours')} schema={heading.schema}>
       <TripArchive
         locale={locale}
         collection="tours"

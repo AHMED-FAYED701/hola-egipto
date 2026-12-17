@@ -28,6 +28,7 @@ export interface Tour {
   seo?: {
     meta_title?: string | null;
     meta_description?: string | null;
+    schema?: string | null;
     og_image?: (number | null) | Media;
   };
   holaSample?: boolean | null;
@@ -125,6 +126,7 @@ export interface Duration {
   h1?: string | null;
   intro?: string | null;
   seo_text?: string | null;
+  schema?: string | null;
   faq?:
     | {
         q: string;
@@ -147,6 +149,7 @@ export interface TripStyle {
   h1?: string | null;
   intro?: string | null;
   seo_text?: string | null;
+  schema?: string | null;
   faq?:
     | {
         q: string;
@@ -170,6 +173,7 @@ export interface Guide {
   seo?: {
     meta_title?: string | null;
     meta_description?: string | null;
+    schema?: string | null;
     og_image?: (number | null) | Media;
   };
   holaSample?: boolean | null;
@@ -206,6 +210,7 @@ export interface GuideTopic {
   h1?: string | null;
   intro?: string | null;
   seo_text?: string | null;
+  schema?: string | null;
   faq?:
     | {
         q: string;
@@ -229,6 +234,7 @@ export interface Destination {
   seo?: {
     meta_title?: string | null;
     meta_description?: string | null;
+    schema?: string | null;
     og_image?: (number | null) | Media;
   };
   holaSample?: boolean | null;
@@ -263,6 +269,7 @@ export interface Region {
   h1?: string | null;
   intro?: string | null;
   seo_text?: string | null;
+  schema?: string | null;
   faq?:
     | {
         q: string;
@@ -285,6 +292,7 @@ export interface Cruise {
   seo?: {
     meta_title?: string | null;
     meta_description?: string | null;
+    schema?: string | null;
     og_image?: (number | null) | Media;
   };
   holaSample?: boolean | null;
@@ -404,6 +412,7 @@ export interface CruiseType {
   h1?: string | null;
   intro?: string | null;
   seo_text?: string | null;
+  schema?: string | null;
   faq?:
     | {
         q: string;
@@ -426,6 +435,7 @@ export interface Excursion {
   seo?: {
     meta_title?: string | null;
     meta_description?: string | null;
+    schema?: string | null;
     og_image?: (number | null) | Media;
   };
   holaSample?: boolean | null;
@@ -538,6 +548,7 @@ export interface Departure {
   h1?: string | null;
   intro?: string | null;
   seo_text?: string | null;
+  schema?: string | null;
   faq?:
     | {
         q: string;
@@ -562,6 +573,7 @@ export interface Page {
   seo?: {
     meta_title?: string | null;
     meta_description?: string | null;
+    schema?: string | null;
     og_image?: (number | null) | Media;
   };
   holaSample?: boolean | null;
@@ -827,6 +839,7 @@ export interface SiteSetting {
       intro?: string | null;
       hero?: (number | null) | Media;
       seo_text?: string | null;
+      schema?: string | null;
       faq?:
         | {
             q: string;
@@ -840,6 +853,7 @@ export interface SiteSetting {
       intro?: string | null;
       hero?: (number | null) | Media;
       seo_text?: string | null;
+      schema?: string | null;
       faq?:
         | {
             q: string;
@@ -853,6 +867,7 @@ export interface SiteSetting {
       intro?: string | null;
       hero?: (number | null) | Media;
       seo_text?: string | null;
+      schema?: string | null;
       faq?:
         | {
             q: string;
@@ -866,6 +881,7 @@ export interface SiteSetting {
       intro?: string | null;
       hero?: (number | null) | Media;
       seo_text?: string | null;
+      schema?: string | null;
       faq?:
         | {
             q: string;
@@ -879,6 +895,7 @@ export interface SiteSetting {
       intro?: string | null;
       hero?: (number | null) | Media;
       seo_text?: string | null;
+      schema?: string | null;
       faq?:
         | {
             q: string;
@@ -898,6 +915,9 @@ export interface SiteSetting {
     | null;
   og_default?: (number | null) | Media;
   gtm_id?: string | null;
+  clarity_id?: string | null;
+  head_meta?: { name: string; content: string }[] | null;
+  schema_global?: string | null;
   home?: HomeTexts | null;
   updatedAt?: string | null;
   createdAt?: string | null;

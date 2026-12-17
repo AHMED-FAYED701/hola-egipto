@@ -17,7 +17,7 @@ export function generateMetadata({ params, searchParams }: Props): Promise<Metad
 export default async function RegionPage({ params }: Props) {
   const { locale, term, alternates, heading, crumbs } = await loadTerm('regions', params, 'term')
   return (
-    <PageShell locale={locale} alternates={alternates}>
+    <PageShell locale={locale} alternates={alternates} schema={term.schema}>
       <DestinationsArchive locale={locale} heading={heading} crumbs={crumbs} regionId={term.id} />
     </PageShell>
   )

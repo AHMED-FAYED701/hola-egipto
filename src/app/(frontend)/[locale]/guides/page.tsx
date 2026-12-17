@@ -25,7 +25,7 @@ export default async function GuidesPage({ params, searchParams }: Props) {
   const tc = await getTranslations({ locale, namespace: 'common' })
   const path = archiveUrl('guides', locale)
   return (
-    <PageShell locale={locale} alternates={archiveAlternates('guides')}>
+    <PageShell locale={locale} alternates={archiveAlternates('guides')} schema={heading.schema}>
       <GuidesArchive
         locale={locale}
         heading={heading}

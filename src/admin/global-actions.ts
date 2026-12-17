@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { requireAdmin, requireUser } from '@/lib/auth'
 import { saveNavigation, saveSettingsLocale, saveSettingsShared, type NavTree, type SettingsLocal, type SettingsShared } from '@/lib/content/globals'
 import { deleteImage, getImage, updateImageAlt, upsertImage, listImages } from '@/lib/content/images'
-import { revalidateSite } from '@/lib/revalidate'
+import { clearSiteCaches, revalidateSite } from '@/lib/revalidate'
 import { removeUpload, storeUpload } from '@/lib/uploads'
 
 import { validateDoc } from './doc'
@@ -34,6 +34,12 @@ export async function saveSettingsAction(_prev: FormState, data: FormData): Prom
     if (wa && !/^\d{8,15}$/.test(wa)) issues['main.whatsapp_number'] = ui === 'es' ? 'Solo dígitos (8–15), con prefijo de país, sin «+».' : 'Digits only (8–15), country code included, no "+".'
     const gtm = String(doc.main.gtm_id || '')
     if (gtm && !/^GTM-[A-Z0-9]{4,12}$/.test(gtm)) issues['main.gtm_id'] = 'GTM-XXXXXXX'
+    const clarity = String(doc.main.clarity_id || '')
+    if (clarity && !/^[a-z0-9]{6,20}$/i.test(clarity)) issues['main.clarity_id'] = ui === 'es' ? 'Solo el ID del proyecto (letras y números).' : 'Only the project ID (letters and digits).'
+    const metas = (Array.isArray(doc.main.head_meta) ? doc.main.head_meta : []) as { name?: string }[]
+    metas.forEach((m, i) => {
+      if (m?.name && !/^[a-z0-9:._-]{2,100}$/i.test(m.name)) issues[`main.head_meta.${i}.name`] = ui === 'es' ? 'Letras, números, «:», «.», «_» o «-».' : 'Letters, digits, ":", ".", "_" or "-".'
+    })
   }
   if (!doc || Object.keys(issues).length) return { message: t.errors, errors: issues }
   const shared = Object.fromEntries(Object.entries(doc.main).map(([k, v]) => [k, v === '' ? null : v])) as Partial<SettingsShared>
@@ -113,4 +119,14 @@ export async function uploadImageAction(data: FormData): Promise<UploadResult> {
   const altEn = String(data.get('alt_en') || '').trim().slice(0, 500) || `[pending] ${name}`
   const id = await upsertImage({ path: stored.path, width: stored.width, height: stored.height, alt_es: altEs, alt_en: altEn, hola_sample: false })
   return { ok: true, image: { id, path: stored.path, alt: altEs, width: stored.width, height: stored.height } }
+}
+
+export type CacheState = { ok?: boolean; message?: string }
+
+/** "Clear cache" in the admin top bar: any signed-in user may run it; it only drops stored copies. */
+export async function clearCacheAction(_prev: CacheState, _data: FormData): Promise<CacheState> {
+  await requireUser('/admin')
+  const t = DICTS[await adminLang()]
+  await clearSiteCaches()
+  return { ok: true, message: t.cacheCleared }
 }

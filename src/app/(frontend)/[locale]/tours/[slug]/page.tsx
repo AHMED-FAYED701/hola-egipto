@@ -10,7 +10,7 @@ import type { Tour } from '@/lib/content/types'
 
 type Params = { params: Promise<{ locale: string; slug: string }> }
 
-export const generateStaticParams = () => []
+export const dynamic = 'force-dynamic'
 
 export function generateMetadata({ params }: Params): Promise<Metadata> {
   return singleMetadata('tours', params, (d, l) => {
@@ -23,6 +23,7 @@ export default async function TourPage({ params }: Params) {
   const { locale, doc, alternates } = await loadSingle('tours', params)
   return (
     <PageShell
+      schema={doc.seo?.schema}
       locale={locale}
       alternates={alternates}
       stickyTrip={{ id: doc.id, type: 'tour', price: formatPrice(locale, doc.price_from_eur, doc.price_from_usd), basis: '', planHref: `${fixedPageUrl('plan-my-trip', locale)}?trip=tour-${doc.id}`, waMessage: '' }}

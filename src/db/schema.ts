@@ -66,6 +66,8 @@ const contentI18n = () => ({
   excerpt: text('excerpt'),
   seo_meta_title: varchar('seo_meta_title', { length: 255 }),
   seo_meta_description: text('seo_meta_description'),
+  // Extra JSON-LD for this page, written in the admin (rendered next to the built-in structured data).
+  seo_schema: longtext('seo_schema'),
 })
 
 const i18nBase = (parent: () => AnyMySqlColumn) => ({
@@ -93,6 +95,7 @@ const taxonomyI18n = () => ({
   intro: text('intro'),
   seo_text: text('seo_text'),
   faq: jsonText<FaqItem[]>('faq'),
+  seo_schema: longtext('seo_schema'),
 })
 
 export const durations = mysqlTable('durations', {
@@ -468,6 +471,7 @@ export const pages_i18n = mysqlTable(
 
 // -------------------------------------------------------------- site settings
 export type SocialLink = { network: string; url: string }
+export type HeadMeta = { name: string; content: string }
 
 export const site_settings = mysqlTable('site_settings', {
   id: id(),
@@ -478,6 +482,11 @@ export const site_settings = mysqlTable('site_settings', {
   legal_name: varchar('legal_name', { length: 255 }),
   licence_number: varchar('licence_number', { length: 128 }),
   gtm_id: varchar('gtm_id', { length: 32 }),
+  clarity_id: varchar('clarity_id', { length: 32 }),
+  // <meta name content> pairs in every page's <head> (Search Console, Business Profile, Bing, Pinterest…).
+  head_meta: jsonText<HeadMeta[]>('head_meta'),
+  // JSON-LD added to every page, written in the admin.
+  schema_global: longtext('schema_global'),
   social: jsonText<SocialLink[]>('social'),
   updated_at: updatedAt(),
 })

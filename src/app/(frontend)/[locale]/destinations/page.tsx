@@ -25,7 +25,7 @@ export default async function DestinationsPage({ params }: Props) {
   const tc = await getTranslations({ locale, namespace: 'common' })
   const path = archiveUrl('destinations', locale)
   return (
-    <PageShell locale={locale} alternates={archiveAlternates('destinations')}>
+    <PageShell locale={locale} alternates={archiveAlternates('destinations')} schema={heading.schema}>
       <DestinationsArchive
         locale={locale}
         heading={heading}

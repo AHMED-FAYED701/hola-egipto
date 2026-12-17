@@ -7,7 +7,7 @@ import { loadSingle } from '@/lib/single'
 
 type Params = { params: Promise<{ locale: string; slug: string }> }
 
-export const generateStaticParams = () => []
+export const dynamic = 'force-dynamic'
 
 export function generateMetadata({ params }: Params): Promise<Metadata> {
   return singleMetadata('destinations', params, (d, l) =>
@@ -18,7 +18,7 @@ export function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function Page({ params }: Params) {
   const { locale, doc, alternates } = await loadSingle('destinations', params)
   return (
-    <PageShell locale={locale} alternates={alternates}>
+    <PageShell locale={locale} alternates={alternates} schema={doc.seo?.schema}>
       <DestinationPage doc={doc} locale={locale} />
     </PageShell>
   )

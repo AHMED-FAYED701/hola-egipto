@@ -115,6 +115,12 @@ const es = {
   upload_type: 'Formato no admitido (usa JPG, PNG, WebP o GIF).',
   upload_size: 'No se pudo leer el tamaño de la imagen.',
   upload_failed: 'No se pudo subir:',
+  invalidJson: 'JSON-LD no válido:',
+  jsonldHelp: 'Pega el JSON-LD (un objeto, una lista o el bloque <script type="application/ld+json"> completo). Se añade a la página junto a los datos estructurados automáticos.',
+  clearCache: 'Borrar caché',
+  clearingCache: 'Borrando…',
+  cacheCleared: 'Caché borrada. La web muestra ya la última versión.',
+  clearCacheHelp: 'Vuelve a generar todas las páginas y las imágenes optimizadas.',
 } as const
 
 export type Dict = Record<keyof typeof es, string>
@@ -232,6 +238,12 @@ const en: Dict = {
   upload_type: 'Unsupported format (use JPG, PNG, WebP or GIF).',
   upload_size: 'Could not read the image size.',
   upload_failed: 'Could not upload:',
+  invalidJson: 'Invalid JSON-LD:',
+  jsonldHelp: 'Paste the JSON-LD (one object, a list or the whole <script type="application/ld+json"> block). It is added to the page next to the automatic structured data.',
+  clearCache: 'Clear cache',
+  clearingCache: 'Clearing…',
+  cacheCleared: 'Cache cleared. The site now shows the latest version.',
+  clearCacheHelp: 'Rebuilds every page and every optimized image.',
 }
 
 export const DICTS: Record<AdminLang, Dict> = { es, en }

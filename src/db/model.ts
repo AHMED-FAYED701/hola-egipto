@@ -21,7 +21,7 @@ const main = (c: string | string[]): FieldMap => ({ main: c })
 const loc = (c: string | string[]): FieldMap => ({ i18n: c })
 const join = (table: string, columns: string[]): FieldMap => ({ join: table, columns })
 
-const seo: FieldMap = { mainAndI18n: { main: ['seo_og_image_id'], i18n: ['seo_meta_title', 'seo_meta_description'] } }
+const seo: FieldMap = { mainAndI18n: { main: ['seo_og_image_id'], i18n: ['seo_meta_title', 'seo_meta_description', 'seo_schema'] } }
 
 const commonContent = (): Record<string, FieldMap> => ({
   title: loc('title'),
@@ -78,6 +78,7 @@ const taxonomy = (table: string, extra: Record<string, FieldMap> = {}): EntityMa
     intro: loc('intro'),
     seo_text: loc('seo_text'),
     faq: loc('faq'),
+    schema: loc('seo_schema'),
     sort: main('sort'),
     ...extra,
   },
@@ -227,6 +228,9 @@ export const MODEL: { collections: Record<string, EntityMap>; globals: Record<st
         legal_name: main('legal_name'),
         licence_number: main('licence_number'),
         gtm_id: main('gtm_id'),
+        clarity_id: main('clarity_id'),
+        head_meta: main('head_meta'),
+        schema_global: main('schema_global'),
         social: main('social'),
         whatsapp_message_default: loc('whatsapp_message_default'),
         reply_hours: loc('reply_hours'),

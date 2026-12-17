@@ -107,6 +107,15 @@ body.adm {
 .adm-top form {
   display: inline;
 }
+.adm-top .adm-cache {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--he-space-2);
+}
+.adm-cache__msg {
+  color: var(--he-nile-teal, #145b6b);
+  font-weight: 600;
+}
 @media (max-width: 860px) {
   .adm-shell {
     grid-template-columns: 1fr;
@@ -587,4 +596,30 @@ label.adm-btn[aria-disabled] {
 label.adm-btn:focus-within {
   outline: 2px solid var(--he-deep-oasis);
   outline-offset: 2px;
+}
+
+/* JSON-LD (schema) fields */
+.adm textarea.adm-code {
+  font: 400 0.85rem / 1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
+  overflow-x: auto;
+  width: 100%;
+}
+.adm-jsonld-bar {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--he-space-2);
+  margin-top: var(--he-space-2);
+}
+.adm-jsonld-bar > span {
+  flex: 1 1 16rem;
+  font-size: 0.875rem;
+}
+.adm-jsonld-ok {
+  color: var(--he-nile-teal, #145b6b);
+}
+.adm-jsonld-bad {
+  color: var(--he-error);
+  font-weight: 600;
 }

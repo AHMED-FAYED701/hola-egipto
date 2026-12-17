@@ -232,7 +232,7 @@ export const getSettings = cache(async (locale: Locale): Promise<SiteSetting> =>
   const loc = main
     ? (await db.select().from(s.site_settings_i18n).where(and(eq(s.site_settings_i18n.entity_id, main.id), eq(s.site_settings_i18n.locale, locale))).limit(1))[0]
     : undefined
-  type Intro = { h1?: string; intro?: string; hero?: number | Media | null; seo_text?: string; faq?: { q: string; a: string }[] }
+  type Intro = { h1?: string; intro?: string; hero?: number | Media | null; seo_text?: string; faq?: { q: string; a: string }[]; schema?: string }
   const intros = (loc?.archive_intros || {}) as Record<string, Intro>
   const home = (loc?.home || {}) as Record<string, Record<string, unknown>>
   const imageIds = [loc?.og_default_id, home.hero?.image as number, home.cruises?.image as number, ...Object.values(intros).map((i) => i?.hero as number)]
@@ -252,6 +252,9 @@ export const getSettings = cache(async (locale: Locale): Promise<SiteSetting> =>
     legal_name: main?.legal_name ?? null,
     licence_number: main?.licence_number ?? null,
     gtm_id: main?.gtm_id ?? null,
+    clarity_id: main?.clarity_id ?? null,
+    head_meta: (main?.head_meta || []).filter((m) => m && m.name && m.content),
+    schema_global: main?.schema_global ?? null,
     social: (main?.social || []).map((x, i) => ({ ...x, id: String(i + 1) })) as SiteSetting['social'],
     whatsapp_message_default: loc?.whatsapp_message_default ?? null,
     reply_hours: loc?.reply_hours ?? null,

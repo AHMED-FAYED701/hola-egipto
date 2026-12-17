@@ -17,7 +17,7 @@ export function generateMetadata({ params, searchParams }: Props): Promise<Metad
 export default async function TopicPage({ params, searchParams }: Props) {
   const { locale, term, alternates, heading, crumbs, path } = await loadTerm('guide-topics', params, 'term')
   return (
-    <PageShell locale={locale} alternates={alternates}>
+    <PageShell locale={locale} alternates={alternates} schema={term.schema}>
       <GuidesArchive locale={locale} heading={heading} crumbs={crumbs} topicId={term.id} basePath={path} searchParams={await searchParams} />
     </PageShell>
   )
