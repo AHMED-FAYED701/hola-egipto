@@ -10,11 +10,12 @@ import { adminDict } from '@/admin/server'
 import { publicUrl } from '@/admin/site-url'
 import { ENTITY_SPECS } from '@/admin/spec'
 import { requireUser } from '@/lib/auth'
+import { siteUrl } from '@/lib/site'
 import { durationName } from '@/lib/content/admin'
 import { type Ent, isTaxonomy } from '@/lib/content/tables'
 import { loadEditable } from '@/lib/content/write'
 
-type Props = { params: Promise<{ entity: string; id: string }>; searchParams: Promise<{ saved?: string }> }
+type Props = { params: Promise<{ entity: string; id: string }>; searchParams: Promise<{ saved?: string; tab?: string }> }
 
 /** Edit form (`/admin/<entity>/<id>`) or create form (`/admin/<entity>/new`). */
 export default async function EntityEdit({ params, searchParams }: Props) {
@@ -39,13 +40,17 @@ export default async function EntityEdit({ params, searchParams }: Props) {
   }
   const options = await formOptions(spec)
   if (ent === 'tours') options.readonly = { duration_label: await durationName((editable?.main.duration_id as number | null) ?? null) }
-  const saved = (await searchParams).saved === '1'
+  const sp = await searchParams
+  const saved = sp.saved === '1'
   const titleKey = isTaxonomy(ent) ? 'name' : 'title'
   const heading = isNew ? `${t.new} · ${t[ent]}` : String(editable?.i18n.es?.[titleKey] || editable?.i18n.en?.[titleKey] || `#${id}`)
   const template = String(editable?.main.template || '')
   const links = (['es', 'en'] as const)
     .map((l) => ({ l, href: publicUrl(ent, editable?.i18n[l]?.slug as string | null, l, template), on: isTaxonomy(ent) || Boolean(editable?.i18n[l]?.available) }))
     .filter((x) => x.href && x.on)
+  // Path pattern per language for the Google preview in the SEO tab.
+  const urls = { es: publicUrl(ent, '__slug__', 'es', template), en: publicUrl(ent, '__slug__', 'en', template) }
+  const host = new URL(siteUrl()).host
   return (
     <>
       <p>
@@ -78,7 +83,7 @@ export default async function EntityEdit({ params, searchParams }: Props) {
           </div>
         </div>
       ) : null}
-      <DocForm spec={spec} initial={initial} options={options} action={saveEntityAction.bind(null, ent, id)} preview={previewMarkdownAction} t={t} ui={lang} submitLabel={isNew ? t.create : t.save} />
+      <DocForm spec={spec} initial={initial} options={options} action={saveEntityAction.bind(null, ent, id)} preview={previewMarkdownAction} t={t} ui={lang} submitLabel={isNew ? t.create : t.save} sectioned urls={urls} host={host} initialSection={sp.tab} />
     </>
   )
 }

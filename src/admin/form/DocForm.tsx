@@ -1,12 +1,13 @@
 'use client'
 
-import { useActionState, useId, useMemo, useRef, useState } from 'react'
+import { useActionState, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { parseJsonLd } from '@/lib/jsonld'
 import { slugify } from '@/lib/slug'
 
 import type { Dict } from '../i18n'
 import type { Field, FormSpec, L } from '../spec'
+import { SECTIONS, type Sec, SEO_RANGES, secOf, secOfError, sectionMap } from './sections'
 import type { FormDoc, FormOptions, FormState, ImageOpt, Rec, RefOpt, TripOpt } from './types'
 import { uploadOne } from './upload-client'
 
@@ -421,63 +422,8 @@ function FieldView({ f, value, onChange, path, ctx, sibling }: { f: Field; value
       break
     }
     case 'list':
-    case 'blocks': {
-      const rows = asArr<Rec>(value)
-      const fieldsOf = (r: Rec) => (f.kind === 'list' ? f.fields : (f.blocks[String(r.blockType)]?.fields ?? []))
-      control = (
-        <div className="adm-list">
-          {rows.map((r, i) => (
-            <fieldset className="adm-item" key={i}>
-              <legend>
-                {f.kind === 'blocks' ? lab(f.blocks[String(r.blockType)]?.label ?? { es: String(r.blockType), en: String(r.blockType) }, ctx.ui) : `${label} · ${i + 1}`}
-              </legend>
-              <div className="adm-item__tools">
-                <button type="button" onClick={() => onChange(move(rows, i, -1))} aria-label={ctx.t.moveUp}>
-                  ↑
-                </button>
-                <button type="button" onClick={() => onChange(move(rows, i, 1))} aria-label={ctx.t.moveDown}>
-                  ↓
-                </button>
-                <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={ctx.t.remove}>
-                  × {ctx.t.remove}
-                </button>
-              </div>
-              {fieldsOf(r).map((sf) => (
-                <FieldView
-                  key={sf.name}
-                  f={sf}
-                  value={r[sf.name]}
-                  sibling={r}
-                  path={`${path}.${i}.${sf.name}`}
-                  ctx={ctx}
-                  onChange={(v) => onChange(rows.map((x, j) => (j === i ? { ...x, [sf.name]: v } : x)))}
-                />
-              ))}
-            </fieldset>
-          ))}
-          {f.kind === 'list' ? (
-            <button type="button" className="adm-btn adm-btn--small" onClick={() => onChange([...rows, emptyRow(f.fields)])} disabled={f.max !== undefined && rows.length >= f.max}>
-              + {ctx.t.addRow}
-            </button>
-          ) : (
-            <div className="adm-row">
-              {Object.entries(f.blocks).map(([type, b]) => (
-                <button type="button" key={type} className="adm-btn adm-btn--small" onClick={() => onChange([...rows, { blockType: type, ...emptyRow(b.fields) }])}>
-                  + {lab(b.label, ctx.ui)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )
-      return (
-        <fieldset className="adm-field adm-field--wide">
-          <legend>{label}</legend>
-          {control}
-          <Err path={path} ctx={ctx} />
-        </fieldset>
-      )
-    }
+    case 'blocks':
+      return <ListField f={f} value={value} onChange={onChange} path={path} ctx={ctx} label={label} />
     case 'group': {
       const g = (value && typeof value === 'object' ? value : {}) as Rec
       return (
@@ -500,9 +446,142 @@ function FieldView({ f, value, onChange, path, ctx, sibling }: { f: Field; value
     <div className={`adm-field${f.kind === 'markdown' || f.kind === 'strings' || f.kind === 'images' || f.kind === 'jsonld' ? ' adm-field--wide' : ''}`}>
       <label htmlFor={id}>{label}</label>
       {control}
+      {f.kind === 'text' || f.kind === 'textarea' ? <Counter name={f.name} value={str} max={f.max} ui={ctx.ui} /> : null}
       {'help' in f && f.help ? <p className="adm-help">{lab(f.help, ctx.ui)}</p> : null}
       <Err path={path} ctx={ctx} />
     </div>
+  )
+}
+
+/** Live character count; SEO fields also show the length search engines display well. */
+function Counter({ name, value, max, ui }: { name: string; value: string; max?: number; ui: Lang }) {
+  const range = SEO_RANGES[name]
+  if (!range && !max) return null
+  const n = Array.from(value).length
+  const [lo, hi] = range ?? [0, max as number]
+  const tone = !n ? '' : n < lo || n > hi ? ' is-warn' : ' is-ok'
+  return (
+    <p className={`adm-count${tone}`}>
+      {range ? `${n} ${ui === 'es' ? 'caracteres · ideal' : 'characters · ideal'} ${lo}–${hi}` : `${n} / ${max}`}
+    </p>
+  )
+}
+
+const isBlank = (v: unknown): boolean =>
+  v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && v.every(isBlank)) || (typeof v === 'object' && !Array.isArray(v) && Object.entries(v as Rec).every(([k, x]) => k === 'blockType' || isBlank(x)))
+
+/** One-line summary of a list row: its first one or two filled text values. */
+function rowSummary(fields: Field[], r: Rec): string {
+  const parts: string[] = []
+  for (const sf of fields) {
+    if (parts.length >= 2) break
+    if (!['text', 'textarea', 'date', 'time', 'url'].includes(sf.kind)) continue
+    const v = String(r[sf.name] ?? '').trim()
+    if (v) parts.push(v)
+  }
+  const s = parts.join(' · ')
+  return s.length > 110 ? s.slice(0, 109) + '…' : s
+}
+
+/** A list row that folds to one line (title, summary, move and remove buttons). */
+function RowItem({ title, summary, startOpen, hasError, tools, children }: { title: string; summary: string; startOpen: boolean; hasError: boolean; tools: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(startOpen)
+  return (
+    <details className={`adm-item${hasError ? ' has-error' : ''}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <span className="adm-item__title">{title}</span>
+        {summary ? <span className="adm-item__summary">{summary}</span> : null}
+        {/* Buttons sit in the summary; stop their clicks from folding the row. */}
+        <span className="adm-item__tools" onClick={(e) => e.preventDefault()}>
+          {tools}
+        </span>
+      </summary>
+      <div className="adm-item__body">{children}</div>
+    </details>
+  )
+}
+
+/** Repeating rows (list) or page-builder blocks; rows start folded unless empty or invalid. */
+function ListField({ f, value, onChange, path, ctx, label }: { f: Extract<Field, { kind: 'list' | 'blocks' }>; value: unknown; onChange: (v: unknown) => void; path: string; ctx: Ctx; label: string }) {
+  const [gen, setGen] = useState(0)
+  const [allOpen, setAllOpen] = useState<boolean | null>(null)
+  const rows = asArr<Rec>(value)
+  const fieldsOf = (r: Rec) => (f.kind === 'list' ? f.fields : (f.blocks[String(r.blockType)]?.fields ?? []))
+  const es = ctx.ui === 'es'
+  const foldAll = (o: boolean) => {
+    setAllOpen(o)
+    setGen((g) => g + 1)
+  }
+  return (
+    <fieldset className="adm-field adm-field--wide">
+      <legend>
+        {label} <span className="adm-muted">({rows.length})</span>
+      </legend>
+      {rows.length > 2 ? (
+        <div className="adm-row adm-fold">
+          <button type="button" className="adm-btn adm-btn--small" onClick={() => foldAll(true)}>
+            {es ? 'Abrir todo' : 'Open all'}
+          </button>
+          <button type="button" className="adm-btn adm-btn--small" onClick={() => foldAll(false)}>
+            {es ? 'Cerrar todo' : 'Close all'}
+          </button>
+        </div>
+      ) : null}
+      <div className="adm-list">
+        {rows.map((r, i) => {
+          const hasError = Object.keys(ctx.errors).some((k) => k.startsWith(`${path}.${i}.`))
+          const title = f.kind === 'blocks' ? lab(f.blocks[String(r.blockType)]?.label ?? { es: String(r.blockType), en: String(r.blockType) }, ctx.ui) : `${i + 1}`
+          return (
+            <RowItem
+              key={`${i}-${gen}`}
+              title={title}
+              summary={rowSummary(fieldsOf(r), r) || (es ? '(vacío)' : '(empty)')}
+              startOpen={hasError || (allOpen ?? isBlank(r))}
+              hasError={hasError}
+              tools={
+                <>
+                  <button type="button" onClick={() => onChange(move(rows, i, -1))} aria-label={ctx.t.moveUp} disabled={i === 0}>
+                    ↑
+                  </button>
+                  <button type="button" onClick={() => onChange(move(rows, i, 1))} aria-label={ctx.t.moveDown} disabled={i === rows.length - 1}>
+                    ↓
+                  </button>
+                  <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={ctx.t.remove}>
+                    ×
+                  </button>
+                </>
+              }
+            >
+              {fieldsOf(r).map((sf) => (
+                <FieldView
+                  key={sf.name}
+                  f={sf}
+                  value={r[sf.name]}
+                  sibling={r}
+                  path={`${path}.${i}.${sf.name}`}
+                  ctx={ctx}
+                  onChange={(v) => onChange(rows.map((x, j) => (j === i ? { ...x, [sf.name]: v } : x)))}
+                />
+              ))}
+            </RowItem>
+          )
+        })}
+      </div>
+      {f.kind === 'list' ? (
+        <button type="button" className="adm-btn adm-btn--small" onClick={() => onChange([...rows, emptyRow(f.fields)])} disabled={f.max !== undefined && rows.length >= f.max}>
+          + {ctx.t.addRow}
+        </button>
+      ) : (
+        <div className="adm-row">
+          {Object.entries(f.blocks).map(([type, b]) => (
+            <button type="button" key={type} className="adm-btn adm-btn--small" onClick={() => onChange([...rows, { blockType: type, ...emptyRow(b.fields) }])}>
+              + {lab(b.label, ctx.ui)}
+            </button>
+          ))}
+        </div>
+      )}
+      <Err path={path} ctx={ctx} />
+    </fieldset>
   )
 }
 
@@ -552,9 +631,72 @@ function JsonLdInput({ id, value, onChange, ctx, invalid }: { id: string; value:
   )
 }
 
+const clip = (t: string, n: number) => (Array.from(t).length <= n ? t : Array.from(t).slice(0, n - 1).join('').replace(/\s+\S*$/, '') + '…')
+
+/** How the page may look in Google: title, address and description for one language. */
+function SerpPreview({ rec, url, host, ui }: { rec: Rec; url: string | null; host: string; ui: Lang }) {
+  const es = ui === 'es'
+  const name = String(rec.title || rec.name || '').trim()
+  const meta = String(rec.seo_meta_title || '').trim()
+  const title = meta || (name ? `${name} · Hola Egipto` : '')
+  const desc = String(rec.seo_meta_description || rec.excerpt || rec.intro || '').trim()
+  const slug = String(rec.slug || '').trim()
+  const path = url && slug ? url.replace('__slug__', slug) : ''
+  const crumbs = path.split('/').filter(Boolean)
+  return (
+    <div className="adm-serp" aria-label={es ? 'Vista previa en Google' : 'Google preview'}>
+      <p className="adm-serp__url">{[host, ...crumbs].join(' › ')}</p>
+      <p className="adm-serp__title">{title ? clip(title, 62) : es ? 'Sin título' : 'No title'}</p>
+      <p className="adm-serp__desc">{desc ? clip(desc, 160) : es ? 'Sin descripción: Google elegirá un texto de la página.' : 'No description: Google will pick text from the page.'}</p>
+      {!meta && name ? <p className="adm-help">{es ? 'Sin meta título propio: se usa el título automático.' : 'No meta title of its own: the automatic title is used.'}</p> : null}
+    </div>
+  )
+}
+
+/** Quick SEO checks for one language. */
+function SeoChecks({ rec, main, has, ui }: { rec: Rec; main: Rec; has: (name: string) => boolean; ui: Lang }) {
+  const es = ui === 'es'
+  const len = (v: unknown) => Array.from(String(v ?? '').trim()).length
+  const items: { ok: boolean; text: string }[] = []
+  if ('available' in rec) items.push({ ok: Boolean(rec.available), text: rec.available ? (es ? 'Publicado en este idioma' : 'Published in this language') : es ? 'No publicado en este idioma: Google no lo verá' : 'Not published in this language: Google won’t see it' })
+  items.push({ ok: Boolean(String(rec.slug || '').trim()), text: es ? 'Slug (dirección de la página)' : 'Slug (page address)' })
+  if (has('seo_meta_title')) {
+    const n = len(rec.seo_meta_title)
+    items.push({ ok: n >= 30 && n <= 60, text: n ? (es ? `Meta título: ${n} caracteres (ideal 30–60)` : `Meta title: ${n} characters (ideal 30–60)`) : es ? 'Meta título vacío (se usa el automático)' : 'Meta title empty (the automatic one is used)' })
+  }
+  if (has('seo_meta_description')) {
+    const n = len(rec.seo_meta_description)
+    items.push({ ok: n >= 70 && n <= 160, text: n ? (es ? `Meta descripción: ${n} caracteres (ideal 70–160)` : `Meta description: ${n} characters (ideal 70–160)`) : es ? 'Meta descripción vacía (se usa el extracto)' : 'Meta description empty (the excerpt is used)' })
+  }
+  if (has('seo_og_image_id') || has('featured_image_id') || has('hero_id')) {
+    const img = main.seo_og_image_id || main.featured_image_id || main.hero_id
+    items.push({ ok: Boolean(img), text: es ? 'Imagen para compartir (OG o destacada)' : 'Share image (OG or featured)' })
+  }
+  const schema = String(rec.seo_schema ?? '').trim()
+  if (schema) {
+    const bad = parseJsonLd(schema).error
+    items.push({ ok: !bad, text: bad ? (es ? 'Schema propio con errores' : 'Own schema has errors') : es ? 'Schema propio válido' : 'Own schema is valid' })
+  }
+  const done = items.filter((x) => x.ok).length
+  return (
+    <div className="adm-checklist">
+      <p className="adm-checklist__head">{es ? `${done} de ${items.length} listos` : `${done} of ${items.length} done`}</p>
+      <ul>
+        {items.map((x) => (
+          <li key={x.text} className={x.ok ? 'is-ok' : 'is-warn'}>
+            <span aria-hidden="true">{x.ok ? '✓' : '!'}</span> {x.text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /**
- * The generic editor (contracts §18): shared fields, then ES / EN tabs for localized fields. The whole
- * document is posted as JSON in one hidden field; the server action validates it with zod and saves.
+ * The generic editor (contracts §18). With `sectioned`, the form is split into tabs (General, Content,
+ * Photos, Itinerary, Prices & booking, Details, SEO) under a sticky bar with the language switch and Save;
+ * otherwise shared fields, then ES / EN tabs. The whole document is posted as JSON in one hidden field;
+ * the server action validates it with zod and saves.
  */
 export function DocForm({
   spec,
@@ -565,6 +707,10 @@ export function DocForm({
   t,
   ui,
   submitLabel,
+  sectioned,
+  urls,
+  host,
+  initialSection,
 }: {
   spec: FormSpec
   initial: FormDoc
@@ -574,6 +720,13 @@ export function DocForm({
   t: Dict
   ui: Lang
   submitLabel?: string
+  /** Split the form into section tabs (entity editors). */
+  sectioned?: boolean
+  /** Public path per language with "__slug__" in place of the slug, for the Google preview. */
+  urls?: { es: string | null; en: string | null }
+  host?: string
+  /** Section to open first (from `?tab=` in the address). */
+  initialSection?: string
 }) {
   const [doc, setDoc] = useState<FormDoc>(initial)
   const [tab, setTab] = useState<Lang>('es')
@@ -584,34 +737,174 @@ export function DocForm({
   const ctx: Ctx = { ui, t, options: allOptions, errors, preview, addImage: (img) => setUploaded((u) => [img, ...u]) }
   const errIn = (prefix: string) => Object.keys(errors).some((k) => k.startsWith(prefix + '.'))
 
+  const secMap = useMemo(() => sectionMap(spec), [spec])
+  const [sec, setSec] = useState<Sec>(() => (SECTIONS.some((x) => x.id === initialSection) ? (initialSection as Sec) : 'general'))
+  const docJson = JSON.stringify(doc)
+  const [saved, setSaved] = useState(() => JSON.stringify(initial))
+  const dirty = docJson !== saved
+  // After a save the server sends the stored version: show it and count it as saved.
+  const [seenInitial, setSeenInitial] = useState(initial)
+  if (initial !== seenInitial) {
+    setSeenInitial(initial)
+    setDoc(initial)
+    setSaved(JSON.stringify(initial))
+  }
+  // React to a new save result during render: remember what was saved, or jump to the first error.
+  const [seen, setSeen] = useState(state)
+  if (state !== seen) {
+    setSeen(state)
+    if (state.ok) setSaved(docJson)
+    const first = Object.keys(state.errors || {})[0]
+    if (first && sectioned) {
+      setSec(secOfError(first, secMap))
+      if (first.startsWith('es.') || first.startsWith('en.')) setTab(first.slice(0, 2) as Lang)
+    }
+  }
+  const openSec = (id: Sec) => {
+    setSec(id)
+    const u = new URL(window.location.href)
+    u.searchParams.set('tab', id)
+    u.searchParams.delete('saved')
+    window.history.replaceState(window.history.state, '', u)
+  }
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const sharedField = (f: FormSpec['shared'][number]) => {
+    const bucket = f.join ? 'joins' : 'main'
+    const src = doc[bucket] as Rec
+    return (
+      <FieldView
+        key={f.name}
+        f={f}
+        value={src[f.name]}
+        sibling={src}
+        path={`${bucket}.${f.name}`}
+        ctx={ctx}
+        onChange={(v) => setDoc((d) => ({ ...d, [bucket]: { ...(d[bucket] as Rec), [f.name]: v } }))}
+      />
+    )
+  }
+  const localField = (f: Field, l: Lang) => (
+    <FieldView
+      key={f.name}
+      f={f}
+      value={doc.i18n[l][f.name]}
+      sibling={doc.i18n[l]}
+      path={`${l}.${f.name}`}
+      ctx={ctx}
+      onChange={(v) => setDoc((d) => ({ ...d, i18n: { ...d.i18n, [l]: { ...d.i18n[l], [f.name]: v } } }))}
+    />
+  )
+  const flash = state.message ? (
+    <p className={state.ok ? 'adm-flash' : 'adm-flash adm-flash--error'} role={state.ok ? 'status' : 'alert'}>
+      {state.message}
+    </p>
+  ) : null
+  const saveButton = (
+    <button type="submit" className="adm-btn adm-btn--primary" disabled={pending}>
+      {pending ? (ui === 'es' ? 'Guardando…' : 'Saving…') : submitLabel || t.save}
+    </button>
+  )
+
+  if (sectioned) {
+    const es = ui === 'es'
+    const shared = spec.shared.filter((f) => secOf(f) === sec)
+    const local = spec.localized.filter((f) => secOf(f) === sec)
+    const present = SECTIONS.filter((s) => spec.shared.some((f) => secOf(f) === s.id) || spec.localized.some((f) => secOf(f) === s.id))
+    const errSecs = new Set(Object.keys(errors).map((k) => secOfError(k, secMap)))
+    const names = new Set([...spec.shared, ...spec.localized].map((f) => f.name))
+    const has = (n: string) => names.has(n)
+    const langLabel = (l: Lang) => `${l === 'es' ? t.spanish : t.english} (${l.toUpperCase()})`
+    const sharedPanel = shared.length ? (
+      <section className="adm-panel" aria-labelledby="sec-shared-h">
+        <h2 id="sec-shared-h" className="adm-panel__h">
+          {t.shared} <span className="adm-muted">{es ? '· igual en ES y EN' : '· same in ES and EN'}</span>
+        </h2>
+        <div className="adm-fields">{shared.map(sharedField)}</div>
+      </section>
+    ) : null
+    const localPanel = local.length ? (
+      <section className="adm-panel" aria-labelledby="sec-local-h">
+        <h2 id="sec-local-h" className="adm-panel__h">
+          {langLabel(tab)}
+        </h2>
+        <div className="adm-fields" lang={tab}>
+          {local.map((f) => localField(f, tab))}
+        </div>
+      </section>
+    ) : null
+    return (
+      <form action={formAction} className="adm-form" noValidate>
+        <input type="hidden" name="doc" value={docJson} />
+        <input type="hidden" name="tab" value={sec} />
+        <div className="adm-bar">
+          <div className="adm-sections" role="tablist" aria-label={es ? 'Secciones' : 'Sections'}>
+            {present.map((s) => (
+              <button key={s.id} type="button" role="tab" aria-selected={sec === s.id} className={errSecs.has(s.id) ? 'has-error' : undefined} onClick={() => openSec(s.id)}>
+                {lab(s.label, ui)}
+                {errSecs.has(s.id) ? <span aria-label={es ? 'con errores' : 'has errors'}> •</span> : null}
+              </button>
+            ))}
+          </div>
+          <div className="adm-bar__end">
+            {sec !== 'seo' && local.length ? (
+              <div className="adm-seg" role="group" aria-label={t.language}>
+                {(['es', 'en'] as const).map((l) => (
+                  <button key={l} type="button" aria-pressed={tab === l} className={errIn(l) ? 'has-error' : undefined} onClick={() => setTab(l)}>
+                    {l.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {dirty ? <span className="adm-dirty">{es ? 'Cambios sin guardar' : 'Unsaved changes'}</span> : null}
+            {saveButton}
+          </div>
+        </div>
+        {flash}
+        {sec === 'seo' ? (
+          <>
+            {sharedPanel}
+            <div className="adm-seo-cols">
+              {(['es', 'en'] as const).map((l) => (
+                <section key={l} className="adm-panel adm-seo-col" lang={l} aria-labelledby={`seo-${l}-h`}>
+                  <h2 id={`seo-${l}-h`} className="adm-panel__h">
+                    {langLabel(l)}
+                  </h2>
+                  <SerpPreview rec={doc.i18n[l]} url={urls?.[l] ?? null} host={host || 'hola-egipto.com'} ui={ui} />
+                  <SeoChecks rec={doc.i18n[l]} main={doc.main as Rec} has={has} ui={ui} />
+                  <div className="adm-fields adm-fields--stack">{local.map((f) => localField(f, l))}</div>
+                </section>
+              ))}
+            </div>
+          </>
+        ) : sec === 'general' ? (
+          <>
+            {localPanel}
+            {sharedPanel}
+          </>
+        ) : (
+          <>
+            {sharedPanel}
+            {localPanel}
+          </>
+        )}
+      </form>
+    )
+  }
+
   return (
     <form action={formAction} className="adm-form" noValidate>
-      <input type="hidden" name="doc" value={JSON.stringify(doc)} />
-      {state.message ? (
-        <p className={state.ok ? 'adm-flash' : 'adm-flash adm-flash--error'} role={state.ok ? 'status' : 'alert'}>
-          {state.message}
-        </p>
-      ) : null}
+      <input type="hidden" name="doc" value={docJson} />
+      {flash}
       {spec.shared.length ? (
         <section className="adm-panel" aria-labelledby="shared-h">
           <h2 id="shared-h">{t.shared}</h2>
-          <div className="adm-fields">
-            {spec.shared.map((f) => {
-              const bucket = f.join ? 'joins' : 'main'
-              const src = doc[bucket] as Rec
-              return (
-                <FieldView
-                  key={f.name}
-                  f={f}
-                  value={src[f.name]}
-                  sibling={src}
-                  path={`${bucket}.${f.name}`}
-                  ctx={ctx}
-                  onChange={(v) => setDoc((d) => ({ ...d, [bucket]: { ...(d[bucket] as Rec), [f.name]: v } }))}
-                />
-              )
-            })}
-          </div>
+          <div className="adm-fields">{spec.shared.map(sharedField)}</div>
         </section>
       ) : null}
       {spec.localized.length ? (
@@ -619,32 +912,23 @@ export function DocForm({
           <div className="adm-tabs" role="tablist" aria-label={t.language}>
             {(['es', 'en'] as const).map((l) => (
               <button key={l} type="button" role="tab" aria-selected={tab === l} className={errIn(l) ? 'has-error' : undefined} onClick={() => setTab(l)}>
-                {l === 'es' ? t.spanish : t.english} ({l.toUpperCase()})
+                {langLabel2(l, t)}
               </button>
             ))}
           </div>
           {(['es', 'en'] as const).map((l) => (
             <div key={l} role="tabpanel" hidden={tab !== l} className="adm-fields" lang={l}>
-              {spec.localized.map((f) => (
-                <FieldView
-                  key={f.name}
-                  f={f}
-                  value={doc.i18n[l][f.name]}
-                  sibling={doc.i18n[l]}
-                  path={`${l}.${f.name}`}
-                  ctx={ctx}
-                  onChange={(v) => setDoc((d) => ({ ...d, i18n: { ...d.i18n, [l]: { ...d.i18n[l], [f.name]: v } } }))}
-                />
-              ))}
+              {spec.localized.map((f) => localField(f, l))}
             </div>
           ))}
         </section>
       ) : null}
       <div className="adm-actions">
-        <button type="submit" className="adm-btn adm-btn--primary" disabled={pending}>
-          {submitLabel || t.save}
-        </button>
+        {dirty ? <span className="adm-dirty">{ui === 'es' ? 'Cambios sin guardar' : 'Unsaved changes'}</span> : null}
+        {saveButton}
       </div>
     </form>
   )
 }
+
+const langLabel2 = (l: Lang, t: Dict) => `${l === 'es' ? t.spanish : t.english} (${l.toUpperCase()})`

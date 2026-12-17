@@ -41,7 +41,9 @@ export async function saveEntityAction(ent: string, id: number | null, _prev: Fo
     return { message: `${t.errors} (${code})` }
   }
   revalidateSite()
-  redirect(`/admin/${ent}/${newId}?saved=1`)
+  // Reopen the editor on the section that was being edited.
+  const tab = String(data.get('tab') || '')
+  redirect(`/admin/${ent}/${newId}?saved=1${/^[a-z]{2,12}$/.test(tab) ? `&tab=${tab}` : ''}`)
 }
 
 export async function deleteEntityAction(ent: string, id: number): Promise<void> {
